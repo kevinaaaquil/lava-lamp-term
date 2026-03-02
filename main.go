@@ -68,14 +68,20 @@ type model struct {
 	width      int
 	height     int
 	devMode    bool
+	imagePath  string
 }
 
-func initialModel(devMode bool) model {
-	return model{
+func initialModel(devMode bool, imagePath string) model {
+	m := model{
 		state:     stateCountdown,
 		countdown: 3,
 		devMode:   devMode,
+		imagePath: imagePath,
 	}
+	if imagePath != "" {
+		m.state = stateCapturing
+	}
+	return m
 }
 
 // --- Messages ---
@@ -94,6 +100,19 @@ func tickCmd() tea.Cmd {
 	return tea.Tick(time.Second, func(t time.Time) tea.Msg {
 		return tickMsg(t)
 	})
+}
+
+func loadImageCmd(path string) tea.Cmd {
+	return func() tea.Msg {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return errMsg(fmt.Errorf("Failed to read image %s: %w", path, err))
+		}
+		if len(data) == 0 {
+			return errMsg(fmt.Errorf("Image file is empty: %s", path))
+		}
+		return captureMsg(data)
+	}
 }
 
 func captureImageCmd(devMode bool) tea.Cmd {
@@ -226,6 +245,9 @@ func generateKeysCmd(entropy []byte) tea.Cmd {
 }
 
 func (m model) Init() tea.Cmd {
+	if m.imagePath != "" {
+		return loadImageCmd(m.imagePath)
+	}
 	return tickCmd()
 }
 
@@ -236,6 +258,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "q", "ctrl+c", "esc":
 			return m, tea.Quit
 		case "r":
+			if m.imagePath != "" {
+				m.state = stateCapturing
+				return m, loadImageCmd(m.imagePath)
+			}
 			m.state = stateCountdown
 			m.countdown = 3
 			return m, tickCmd()
@@ -284,7 +310,11 @@ func (m model) View() string {
 	case stateCountdown:
 		content = fmt.Sprintf("\n\n%s\n\nSnapshot in %d...", countStyle.Render(fmt.Sprintf("%d", m.countdown)), m.countdown)
 	case stateCapturing:
-		content = titleStyle.Render("📸 Say Cheese! Capturing...")
+		if m.imagePath != "" {
+			content = titleStyle.Render("📂 Loading image...")
+		} else {
+			content = titleStyle.Render("📸 Say Cheese! Capturing...")
+		}
 	case stateGenerating:
 		content = titleStyle.Render("⚙️  Processing Entropy & Generating Keys...")
 	case stateResult:
@@ -313,9 +343,10 @@ func (m model) View() string {
 
 func main() {
 	dev := flag.Bool("dev", false, "store captured image in /tmp with a uuid_ssh_random_image filename")
+	imagePath := flag.String("image", "", "path to image file to use as entropy instead of webcam")
 	flag.Parse()
 
-	p := tea.NewProgram(initialModel(*dev))
+	p := tea.NewProgram(initialModel(*dev, *imagePath))
 	if _, err := p.Run(); err != nil {
 		fmt.Printf("Alas, there's been an error: %v", err)
 		os.Exit(1)

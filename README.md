@@ -7,13 +7,14 @@ Inspired by Cloudflare's wall of lava lamps, this terminal utility captures a sn
 ## Features
 
 - 📸 **Webcam Entropy:** Uses the unpredictable data from a camera snapshot as a seed.
+- 📂 **Image File Option:** Pass an image file with `--image` instead of using the webcam—no camera required.
 - 🔑 **Ed25519 Keys:** Generates modern, secure, 256-bit Ed25519 SSH keys.
 - 🖥️ **Terminal UI:** Beautiful TUI built with Bubble Tea.
 - 🔓 **OpenSSH Format:** Outputs keys ready for `~/.ssh/id_ed25519` and `authorized_keys`.
 
 ## Dependencies
 
-You need a working webcam and one of the following tools installed:
+For webcam capture you need a working webcam and one of the following tools installed. If you use `--image` to pass a file instead, no camera or tools are required.
 
 ### macOS
 - **imagesnap** (Recommended): `brew install imagesnap`
@@ -60,6 +61,16 @@ Run with `--dev` to save the captured image on the host instead of discarding it
 ```
 
 The image is written to `/tmp` with a unique filename: `<uuid>_ssh_random_image.jpg` (e.g. `a3f2b1c0d4e5f678_ssh_random_image.jpg`). The file is not deleted after use.
+
+### Use an image file
+
+You can supply an image file as the entropy source instead of using the webcam. No camera or capture tools are required.
+
+```bash
+./lava-lamp --image /path/to/your/image.jpg
+```
+
+The file is read once and used to seed the key generator. Supports common image formats (e.g. JPEG, PNG). Press **r** to regenerate keys from the same image.
 
 ## License
 
